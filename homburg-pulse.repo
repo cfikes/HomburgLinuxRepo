@@ -1,0 +1,17 @@
+[homburg-pulse-stable]
+name=Homburg Pulse 45 stable
+baseurl=https://repo.homburglinux.com/pulse/45/stable/$basearch/
+enabled=1
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=https://repo.homburglinux.com/RPM-GPG-KEY-Homburg-Linux.asc
+skip_if_unavailable=0
+
+[homburg-pulse-testing]
+name=Homburg Pulse 45 testing
+baseurl=https://repo.homburglinux.com/pulse/45/testing/$basearch/
+enabled=0
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=https://repo.homburglinux.com/RPM-GPG-KEY-Homburg-Linux.asc
+skip_if_unavailable=0
