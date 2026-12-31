@@ -25,7 +25,12 @@ h2{margin:0;font-size:1.25rem}code{overflow-wrap:anywhere}strong{color:#006658}
 <code>sudo dnf install homburg-fleet-bootstrap</code>
 <code>sudo fleet-bootstrap -enroll https://fleet.example.org</code>
 <p>After an administrator approves enrollment, the machine imports the Fleet RPM key and replaces the bootstrap package with the signed Client.</p>
-<h2 style="margin-top:2rem">Testing</h2>
+<h2 style="margin-top:2rem">Fleet Server 0.19.2 · Testing</h2>
+<p>Install on a dedicated x86_64 server. On Pulse 45 replace <code>enterprise</code> with <code>pulse</code>. DNF stages the kit. Run setup as a dedicated unprivileged operator.</p>
+<code>sudo dnf --enablerepo=homburg-enterprise-testing install homburg-fleet-server</code>
+<code>homburg-fleetctl version</code>
+<p>For a new loopback site use <code>homburg-fleetctl install</code>. To serve clients, specify <code>--lan ADDRESS/PREFIX</code> at initial setup. For existing sites verify a full backup and retain the original kit before running <code>homburg-fleetctl upgrade</code>. Includes Client 0.19.1.</p>
+<h2 style="margin-top:2rem">Other testing packages</h2>
 <p>Widget Studio lets you create, preview and save designs. Install ASh Desktop 72 or later and sign back in to publish them on your desktop.</p>
 <code>sudo dnf --enablerepo=homburg-enterprise-testing install homburg-widget-studio</code>
 <p>Homburg Support Tool is also available for testing.</p>
