@@ -45,9 +45,10 @@ h2{margin:0;font-size:1.25rem}code{overflow-wrap:anywhere}strong{color:#006658}
 <h3>School 802.1X enrollment</h3>
 <p>Start with a small Enterprise device group. Prepare the standalone Homburg CA and device enrollment agent, update the issuer and devices to Client 0.20.1 and enable Managed settings. Allow EAP-TLS enrollment for the pilot under Settings → Client Permissions. In Machines → Machine Groups → your group → EAP-TLS, review the devices and enroll with both connections left unchanged. Verify certificate renewal and keep a separate management link before trying optional wired or Wi-Fi activation.</p>
 <p>For a portable profile, choose Profiles → Add Configuration Step → Network and connectivity → Homburg CA and RADIUS or use <code>homburg-fleet-eap --help</code>. Use public approvals only. Review and approve the exact version. Profile connections are saved inactive.</p>
-<h2 style="margin-top:2rem">Homburg Support Tool 0.1.1 · Stable</h2>
+<h2 style="margin-top:2rem">Homburg Support Tool 0.1.2-1 · Stable</h2>
 <p>Install on a GNOME technician workstation. Close the application after active jobs finish before upgrading. A Fleet connection is optional.</p>
 <code>sudo dnf --refresh install homburg-support</code>
+<p>For an installed copy, use <code>sudo dnf --refresh upgrade homburg-support</code>. In the Profile Editor choose Network and connectivity → Homburg CA and RADIUS. Choose a public approval or an enrolled device, verify the server name and CA fingerprint, then choose certificate only, Ethernet or Wi-Fi. Keep private keys on the device.</p>
 <code>homburg-support</code>
 <h2 style="margin-top:2rem">Testing packages</h2>
 <p>Widget Studio lets you create, preview and save designs. Install ASh Desktop 72 or later and sign back in to publish them on your desktop.</p>
