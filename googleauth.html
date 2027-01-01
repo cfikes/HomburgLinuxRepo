@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Homburg Linux · Google sign-in</title>
+<title>Google Credential Provider for Homburg · Administrator guide</title>
 <style>
 body{margin:8vh auto;max-width:48rem;padding:0 6%;font:17px/1.6 system-ui;color:#172840;background:#f6f9fc}
 h1{font-size:clamp(2rem,6vw,3.4rem);line-height:1.1;letter-spacing:-.04em}
@@ -10,9 +10,9 @@ h2{margin:0;font-size:1.25rem}code{overflow-wrap:anywhere}strong{color:#006658}
 pre{overflow:auto;background:white;padding:1rem}h2{margin-top:2rem}li{margin-bottom:.75rem}</style>
 <main>
 <a href="./">Homburg Linux repositories</a>
-<h1>Google sign-in for Homburg workstations</h1>
-<p>Use this guide to install GoogleAuth on a pilot workstation, then connect it to your organization's Google Workspace tenant. You can prepare an image with the RPMs alone. Leave OAuth, local identities, offline passwords and TPM state out of the image.</p>
-<p><strong>Check Google compatibility before rollout.</strong> GoogleAuth uses an embedded WebKitGTK window at the GNOME greeter and lock screen. <a href="https://developers.google.com/identity/protocols/oauth2/policies">Google's OAuth policy</a> prohibits directing OAuth authorization through embedded user agents. Google may block this flow even with a correctly configured project. A successful pilot does not establish policy compliance or guarantee continued operation. Resolve this with Google before production deployment. Keep a tested local administrator available. If Google rejects the browser or withholds MFA claims, stop the rollout. Do not weaken MFA checks.</p>
+<h1>Google Credential Provider for Homburg</h1>
+<p>Use this guide to install the provider on a pilot workstation, then connect it to your organization's Google Workspace tenant. You can prepare an image with the RPMs alone. Leave OAuth, local identities, offline passwords and TPM state out of the image.</p>
+<p><strong>Check Google compatibility before rollout.</strong> The provider uses an embedded WebKitGTK window at the GNOME greeter and lock screen. <a href="https://developers.google.com/identity/protocols/oauth2/policies">Google's OAuth policy</a> prohibits directing OAuth authorization through embedded user agents. Google may block this flow even with a correctly configured project. A successful pilot does not establish policy compliance or guarantee continued operation. Resolve this with Google before production deployment. Keep a tested local administrator available. If Google rejects the browser or withholds MFA claims, stop the rollout. Do not weaken MFA checks.</p>
 <h2>1. Prepare a pilot</h2>
 <ul>
 <li>Use Homburg Enterprise 10 (Rocky Linux 10) or Pulse 45 (Fedora 45), x86_64 with GNOME Wayland, GDM, TPM 2.0 and working time synchronization. Check Internet access from the greeter, including DNS and trusted HTTPS to Google. A network that starts only after desktop login cannot support first sign-in.</li>
@@ -27,7 +27,7 @@ pre{overflow:auto;background:white;padding:1rem}h2{margin-top:2rem}li{margin-bot
 <li>Under <strong>Audience</strong>, choose <strong>Internal</strong> for accounts in one eligible organization. Use <strong>External</strong> only when required for other organizations and complete the applicable review. Test users alone do not establish MFA claim availability. In <strong>Data Access</strong>, restrict the request to OpenID and email identity (openid and email). The provider needs no Gmail, Drive, Directory API, service account or domain-wide delegation.</li>
 <li>Under <strong>Clients → Create client</strong>, select <strong>Desktop app</strong>, name it for this deployment, and create it. <a href="https://developers.google.com/workspace/guides/create-credentials">Download the JSON</a> immediately. Store it in your approved secret manager with access limited to deployment administrators. Use the original file with an installed object, client ID, client secret and Google authorization and token endpoints. A web app JSON will be rejected. The <a href="https://developers.google.com/identity/protocols/oauth2/native-app">native client</a> uses PKCE and a temporary IPv4 loopback callback. No public callback server or inbound firewall port is needed.</li>
 <li>Follow <a href="https://developers.google.com/identity/siwg/security-bundle">Google's security bundle prerequisites</a>. Google specifies <strong>Audience → In production</strong> and <strong>Verification Center → Verified</strong>. Under <strong>Settings → Advanced Settings</strong>, enable <strong>Session age claims</strong> (auth_time) and <strong>Authentication strength claims</strong> (amr). If those controls or statuses are unavailable for your audience, confirm eligibility with Google. Choosing Internal alone does not prove the claims will be returned.</li>
-<li>In Google Admin, enroll the pilot users in 2-Step Verification and review <a href="https://support.google.com/a/answer/9176657?hl=en">third-party app access</a> by client ID for their organizational unit. Check student restrictions separately. GoogleAuth requires a verified email, allowed hosted domain, recent authentication and an amr list containing mfa. A successful Google consent page alone is insufficient.</li>
+<li>In Google Admin, enroll the pilot users in 2-Step Verification and review <a href="https://support.google.com/a/answer/9176657?hl=en">third-party app access</a> by client ID for their organizational unit. Check student restrictions separately. The provider requires a verified email, allowed hosted domain, recent authentication and an amr list containing mfa. A successful Google consent page alone is insufficient.</li>
 </ol>
 <p>Never put the JSON in a public repository, shared profile text, command arguments, tickets or screenshots. Desktop client credentials are distributed to endpoints. Treat them as sensitive deployment material and enforce user access independently.</p>
 <h2>3. Install the package only</h2>
@@ -51,7 +51,8 @@ sudo googleauth-config show
 <li>For a broader rollout, select a default file only if every eligible unconfigured device should receive it. This includes existing devices. Review file selection on each version and after import. Changing a version's file affects its existing assignments. A profile export does not carry the OAuth JSON.</li>
 </ol>
 <h3>Local setup or a single machine</h3>
-<p>Open <strong>Utilities → GoogleAuth Settings</strong>, authorize as administrator, choose <strong>Import OAuth JSON</strong>, enter the exact domains, select the local recovery administrator and review <strong>Login and offline access</strong>. Choose <strong>Apply Settings</strong>. For remote setup use Fleet's <strong>Configure workstation</strong> or the Support Tool's <strong>Google Login</strong> page with the same inputs. Save work and log out to load the new greeter. Schedule a reboot if a previous session or greeter is still running.</p>
+<p>The Utilities launcher was named <strong>GoogleAuth Settings</strong> in 0.5.1-1. The new name keeps the same package, command, application ID and saved settings.</p>
+<p>Open <strong>Utilities → Google Credential Provider for Homburg</strong>, authorize as administrator, choose <strong>Import OAuth JSON</strong>, enter the exact domains, select the local recovery administrator and review <strong>Login and offline access</strong>. Choose <strong>Apply Settings</strong>. For remote setup use Fleet's <strong>Configure workstation</strong> or the Support Tool's <strong>Google Login</strong> page with the same inputs. Save work and log out to load the new greeter. Schedule a reboot if a previous session or greeter is still running.</p>
 <h3>Access and offline policy</h3>
 <ul>
 <li>Google sign-in controls new managed sign-ins. Switching it off hides the Google option and leaves local login available. Existing sessions can still unlock. To suspend individual managed users, see <a href="#account-management">ACCOUNTS.md</a>.</li>
@@ -72,14 +73,14 @@ sudo googleauth-doctor --json
 <li>To rotate a client, back up the current selection securely, pilot the new file, verify the local client ID and a real MFA login, and only then retire the old client. An explicit version override can replace a manually configured credential. Switching off the Fleet default does not revoke installed credentials.</li>
 <li>To pause sign-in, disable it in the assigned policy and verify the change. For full rollback, stop automatic reapplication first. From the local recovery account run <strong>sudo googleauth-deploy deactivate</strong> and reboot in a maintenance window. This restores managed integration files and stops the provider while retaining configuration, accounts and homes. If local edits prevent restoration, investigate them before proceeding. Do not delete home directories, TPM data or keyrings to repair a login problem.</li>
 </ol>
-<hr><article id="account-management"><h2>GoogleAuth local account management</h2>
-<p>GoogleAuth 0.5.0 adds per-device account access controls. Only an administrator
+<hr><article id="account-management"><h2>Manage local accounts in Google Credential Provider for Homburg</h2>
+<p>Version 0.5.0 added per-device account access controls. Only an administrator
 can change a provisioned Google account. A Google Workspace suspension does
 not automatically reach this machine. Apply the action on every device where
 the user has signed in. An offline machine must receive the change before
 it can enforce it.</p>
 <h2>Administrator workflow</h2>
-<p>Open <strong>GoogleAuth Settings → User lookup</strong> and authenticate. Search by
+<p>Open <strong>Google Credential Provider for Homburg → User lookup</strong> and authenticate. Search by
 Google subject, email, local username or UID. Check the subject and UID.
 Email is the last address seen on this device and can later be reassigned.
 Use the subject for repeatable automation.</p>
@@ -148,7 +149,7 @@ provider services before applying account restrictions.</p>
 <pre><code>sudo systemctl restart googleauth-provision googleauth-broker googleauth-offline
 sudo googleauth-deploy check
 </code></pre>
-<p>Reopen Settings after the upgrade. Older brokers do not enforce suspension.
+<p>Reopen the provider settings after the upgrade. Older brokers do not enforce suspension.
 Do not roll back while relying on these restrictions. For recovery after a
 failed action, inspect status and diagnostics, then repeat the action.</p></article>
 <hr><article id="tpm-recovery"><h2>Recovering a device-managed GNOME login keyring</h2>
@@ -159,7 +160,7 @@ recover disk encryption keys. Keep a working local recovery administrator
 and current backups.</p>
 <h2>Diagnose before approving</h2>
 <ol>
-<li>Sign in as a local administrator. Open GoogleAuth Settings and check
+<li>Sign in as a local administrator. Open Google Credential Provider for Homburg and check
    System health, then use User lookup to verify the user, subject and UID.
    Use the local username from the result for the commands below.</li>
 <li>Check TPM availability, host key, the temporary encryption/decryption
