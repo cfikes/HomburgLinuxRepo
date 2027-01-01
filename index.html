@@ -26,17 +26,19 @@ h2{margin:0;font-size:1.25rem}code{overflow-wrap:anywhere}strong{color:#006658}
 <code>sudo dnf install homburg-fleet-bootstrap</code>
 <code>sudo fleet-bootstrap -enroll https://fleet.example.org</code>
 <p>After an administrator approves enrollment, the machine imports the Fleet RPM key and replaces the bootstrap package with the signed Client.</p>
-<h2 style="margin-top:2rem">Fleet Server 0.19.2 · Testing</h2>
-<p>Install on a dedicated x86_64 server. On Pulse 45 replace <code>enterprise</code> with <code>pulse</code>. DNF stages the kit. Run setup as a dedicated unprivileged operator.</p>
-<code>sudo dnf --enablerepo=homburg-enterprise-testing install homburg-fleet-server</code>
+<h2 style="margin-top:2rem">Fleet Server 0.19.2 · Stable</h2>
+<p>Use a dedicated x86_64 server with rootless Podman. DNF stages the server and Client 0.19.1. Run setup under a dedicated unprivileged account.</p>
+<code>sudo dnf --refresh install homburg-fleet-server</code>
 <code>homburg-fleetctl version</code>
-<p>For a new loopback site use <code>homburg-fleetctl install</code>. To serve clients, specify <code>--lan ADDRESS/PREFIX</code> at initial setup. For existing sites verify a full backup and retain the original kit before running <code>homburg-fleetctl upgrade</code>. Includes Client 0.19.1.</p>
-<p>Release 0.2.testing fixes scheduled backups for fresh accounts and systemd. For sites created with 0.1.testing, update the RPM, stop Fleet and run <code>homburg-fleetctl upgrade</code> as the site owner before restarting the service.</p>
-<h2 style="margin-top:2rem">Other testing packages</h2>
+<p>For a new local console use <code>homburg-fleetctl install</code>. For LAN clients specify <code>--lan ADDRESS/PREFIX</code> at initial setup. Before upgrading an active site, verify a full backup and retain the matching recovery kit. Sites already on 0.19.2-0.2.testing keep their image and host tools. Sites on 0.19.2-0.1.testing need a stopped <code>homburg-fleetctl upgrade</code> followed by a restart.</p>
+<p>To prepare client certificate and RADIUS profiles, run <code>homburg-fleet-eap --help</code>. Import the generated JSON into Profiles and approve the exact version. The Homburg device enrollment agent is a separate Enterprise 10 prerequisite.</p>
+<h2 style="margin-top:2rem">Homburg Support Tool 0.1.1 · Stable</h2>
+<p>Install on a GNOME technician workstation. Close the application after active jobs finish before upgrading. A Fleet connection is optional.</p>
+<code>sudo dnf --refresh install homburg-support</code>
+<code>homburg-support</code>
+<h2 style="margin-top:2rem">Testing packages</h2>
 <p>Widget Studio lets you create, preview and save designs. Install ASh Desktop 72 or later and sign back in to publish them on your desktop.</p>
 <code>sudo dnf --enablerepo=homburg-enterprise-testing install homburg-widget-studio</code>
-<p>Homburg Support Tool is also available for testing.</p>
-<code>sudo dnf --enablerepo=homburg-enterprise-testing install homburg-support</code>
 <hr style="margin:2rem 0">
 <h2>Homburg Linux signing key</h2>
 <p>Compare this fingerprint with a trusted independent copy.</p>
