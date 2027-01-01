@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Homburg Linux · Google sign-in</title>
+<style>
+body{margin:8vh auto;max-width:48rem;padding:0 6%;font:17px/1.6 system-ui;color:#172840;background:#f6f9fc}
+h1{font-size:clamp(2rem,6vw,3.4rem);line-height:1.1;letter-spacing:-.04em}
+a{color:#005b93;text-underline-offset:4px}section{background:white;padding:1rem 1.5rem;border-left:4px solid #008371;margin:1rem 0}
+h2{margin:0;font-size:1.25rem}code{overflow-wrap:anywhere}strong{color:#006658}
+pre{overflow:auto;background:white;padding:1rem}h2{margin-top:2rem}li{margin-bottom:.75rem}</style>
+<main>
+<a href="./">Homburg Linux repositories</a>
+<h1>Google sign-in for Homburg workstations</h1>
+<p>Use this guide to install GoogleAuth on a pilot workstation, then connect it to your organization's Google Workspace tenant. You can prepare an image with the RPMs alone. Leave OAuth, local identities, offline passwords and TPM state out of the image.</p>
+<p><strong>Check Google compatibility before rollout.</strong> GoogleAuth uses an embedded WebKitGTK window at the GNOME greeter and lock screen. <a href="https://developers.google.com/identity/protocols/oauth2/policies">Google's OAuth policy</a> prohibits directing OAuth authorization through embedded user agents. Google may block this flow even with a correctly configured project. A successful pilot does not establish policy compliance or guarantee continued operation. Resolve this with Google before production deployment. Keep a tested local administrator available. If Google rejects the browser or withholds MFA claims, stop the rollout. Do not weaken MFA checks.</p>
+<h2>1. Prepare a pilot</h2>
+<ul>
+<li>Use Homburg Enterprise 10 (Rocky Linux 10) or Pulse 45 (Fedora 45), x86_64 with GNOME Wayland, GDM, TPM 2.0 and working time synchronization. Check Internet access from the greeter, including DNS and trusted HTTPS to Google. A network that starts only after desktop login cannot support first sign-in.</li>
+<li>Sign in locally and test sudo with an independent, password-protected wheel administrator, UID 1000–199999. Keep this account available through <strong>Other User</strong>. Confirm another way to access the machine if the greeter fails.</li>
+<li>Reserve the g_ username prefix and UIDs and GIDs 200000–299999. Check /etc/passwd, /etc/group, /etc/subuid and /etc/subgid for overlap. Set SUB_UID_MIN and SUB_GID_MIN above the pool in your provisioning policy. Do not renumber existing container allocations without a migration plan.</li>
+<li>Back up the machine. Keep device secrets and account registries on their original device. Read <a href="#tpm-recovery">RECOVERY.md</a> before firmware, Secure Boot or TPM maintenance. A keyring reset can lose stored secrets even when home files survive.</li>
+</ul>
+<h2>2. Create the organization's OAuth client</h2>
+<ol>
+<li>Sign in to the <a href="https://console.cloud.google.com/projectcreate">Google Cloud console</a> with an organization-managed account that can <a href="https://developers.google.com/workspace/guides/create-project">create projects</a>. Choose the correct organization and folder, name the project for the deployment, then select it in the project picker. Give a second trusted administrator access for continuity.</li>
+<li>Open <strong>Google Auth Platform → Branding</strong>. Choose <strong>Get started</strong> if prompted. Enter a recognizable application name, monitored support and developer addresses, and the organization's required branding and policy links. Follow Google's <a href="https://developers.google.com/workspace/guides/configure-oauth-consent">consent configuration</a>.</li>
+<li>Under <strong>Audience</strong>, choose <strong>Internal</strong> for accounts in one eligible organization. Use <strong>External</strong> only when required for other organizations and complete the applicable review. Test users alone do not establish MFA claim availability. In <strong>Data Access</strong>, restrict the request to OpenID and email identity (openid and email). The provider needs no Gmail, Drive, Directory API, service account or domain-wide delegation.</li>
+<li>Under <strong>Clients → Create client</strong>, select <strong>Desktop app</strong>, name it for this deployment, and create it. <a href="https://developers.google.com/workspace/guides/create-credentials">Download the JSON</a> immediately. Store it in your approved secret manager with access limited to deployment administrators. Use the original file with an installed object, client ID, client secret and Google authorization and token endpoints. A web app JSON will be rejected. The <a href="https://developers.google.com/identity/protocols/oauth2/native-app">native client</a> uses PKCE and a temporary IPv4 loopback callback. No public callback server or inbound firewall port is needed.</li>
+<li>Follow <a href="https://developers.google.com/identity/siwg/security-bundle">Google's security bundle prerequisites</a>. Google specifies <strong>Audience → In production</strong> and <strong>Verification Center → Verified</strong>. Under <strong>Settings → Advanced Settings</strong>, enable <strong>Session age claims</strong> (auth_time) and <strong>Authentication strength claims</strong> (amr). If those controls or statuses are unavailable for your audience, confirm eligibility with Google. Choosing Internal alone does not prove the claims will be returned.</li>
+<li>In Google Admin, enroll the pilot users in 2-Step Verification and review <a href="https://support.google.com/a/answer/9176657?hl=en">third-party app access</a> by client ID for their organizational unit. Check student restrictions separately. GoogleAuth requires a verified email, allowed hosted domain, recent authentication and an amr list containing mfa. A successful Google consent page alone is insufficient.</li>
+</ol>
+<p>Never put the JSON in a public repository, shared profile text, command arguments, tickets or screenshots. Desktop client credentials are distributed to endpoints. Treat them as sensitive deployment material and enforce user access independently.</p>
+<h2>3. Install the package only</h2>
+<p>Configure the matching <a href="https://repo.homburglinux.com/">Homburg repository</a> first. Verify its key with your distributor through an independent channel. The expected fingerprint is <strong>FCA8 ACC4 8EE3 9438 1A99 1C96 6AEF 6A84 127B F112</strong>. Keep RPM and repository signature checks enabled. Keep the base OS repositories available. On Rocky, provide WebKitGTK 6 and its dependencies through approved repositories such as CRB and EPEL.</p>
+<p>Install from the enabled Stable channel on either edition.</p>
+<pre><code>sudo dnf install homburg-googleauth
+</code></pre>
+<p>Confirm the installed components and configuration state.</p>
+<pre><code>rpm -q homburg-googleauth googleauth googleauth-gnome googleauth-admin
+sudo googleauth-config show
+</code></pre>
+<p>A fresh install reports configured false and revision unconfigured. The package installs the provider, GNOME adapter, administrator utilities and SELinux policy. It does not import credentials or switch the greeter. If already configured, review the existing policy before assigning a file. A Fleet default can initialize eligible machines at their next full inventory, so review that default before installing widely.</p>
+<h2>4. Deliver configuration separately</h2>
+<h3>Fleet pilot with a profile</h3>
+<ol>
+<li>Use an up-to-date Fleet server and enrolled Client (at least 0.8.1 for setup) over trusted HTTPS. Under <strong>Settings → Client Permissions</strong>, enable detailed inventory and <strong>Google Authentication setup</strong> only for the pilot. Scope enrollment carefully because the endpoints receive the selected credential. Request a full <strong>Refresh inventory</strong> after installing.</li>
+<li>Under <strong>Identity &amp; Access → Google Authentication → Configuration files → Add configuration</strong>, name the file, upload the Desktop JSON (maximum 64 KiB), enter the tested local administrator username, exact domains such as example.edu and the fallback sign-in and offline settings. Save. Leave <strong>Change default</strong> off for a targeted pilot.</li>
+<li>Create a profile with an enabled <strong>Google Login</strong> step. Enter the allowed hosted domains, Google sign-in switch, offline choice and maximum age. For the pilot, start with sign-in enabled and offline disabled. Publish the profile. In <strong>Google Authentication → Profile overrides</strong>, select the exact profile version and <strong>Choose configuration</strong>. The file supplies the OAuth client and initial recovery account. The profile supplies policy.</li>
+<li>Approve that exact version, allow <strong>Ansible and AnsiBUILT</strong> on the pilot, and assign the profile to the pilot group. Resolve competing Google Login assignments before continuing. An ordinary policy-only profile can update initialized machines. A fresh workstation also needs a selected file, applicable default or local initialization.</li>
+<li>Refresh full inventory, check <strong>Workstations → Last file job</strong> and the machine's <strong>Security</strong> tab, then refresh again after the job completes. Review <strong>Push changes</strong> if changes are pending. Inventory is collected before new work runs. A current report cannot prove a real Google login or identify the installed OAuth client.</li>
+<li>For a broader rollout, select a default file only if every eligible unconfigured device should receive it. This includes existing devices. Review file selection on each version and after import. Changing a version's file affects its existing assignments. A profile export does not carry the OAuth JSON.</li>
+</ol>
+<h3>Local setup or a single machine</h3>
+<p>Open <strong>Utilities → GoogleAuth Settings</strong>, authorize as administrator, choose <strong>Import OAuth JSON</strong>, enter the exact domains, select the local recovery administrator and review <strong>Login and offline access</strong>. Choose <strong>Apply Settings</strong>. For remote setup use Fleet's <strong>Configure workstation</strong> or the Support Tool's <strong>Google Login</strong> page with the same inputs. Save work and log out to load the new greeter. Schedule a reboot if a previous session or greeter is still running.</p>
+<h3>Access and offline policy</h3>
+<ul>
+<li>Google sign-in controls new managed sign-ins. Switching it off hides the Google option and leaves local login available. Existing sessions can still unlock. To suspend individual managed users, see <a href="#account-management">ACCOUNTS.md</a>.</li>
+<li>Optional profile and workstation lists each accept up to 100 exact lowercase emails within allowed domains. Every nonempty list must allow the user. Disjoint nonempty lists are rejected. A blank list clears that restriction. Omitting the field preserves it. Removing an assignment does not undo applied settings. Profile addresses are visible in exports.</li>
+<li>Offline access permits an explicitly synchronized password for 1–30 days since the last successful Google MFA. OAuth cannot check whether the sync entry matches Google's password. After a change, run <strong>Sync Google Password</strong> again. An offline device cannot learn of remote suspension immediately. With offline access disabled there is no sync prompt.</li>
+<li><strong>Allow password unlock while online</strong> is a separate local option for existing sessions with offline access enabled. New online sign-ins still require MFA. Verify this choice after policy changes.</li>
+</ul>
+<h2>5. Validate, update and recover</h2>
+<pre><code>sudo googleauth-config show
+sudo googleauth-deploy check
+sudo googleauth-doctor --json
+</code></pre>
+<p>Protect diagnostic output. It can identify users or the client. Never share broker.json, OAuth files, tokens or password material.</p>
+<ol>
+<li>Confirm the intended domains, enabled state, revision and healthy services. If setup fails, check the recovery account, UID pool, TPM, distribution and Desktop JSON type. For a stale revision, reload and review the current policy before retrying.</li>
+<li>Log out, test local recovery first, then sign in with an allowed Google account and MFA. Verify home ownership, GNOME keyring access, screen lock and Google unlock. Confirm an excluded test account cannot sign in. If offline access is allowed, sync once, disconnect the network, test offline login and unlock, and reconnect.</li>
+<li>Repeat the install command with <strong>upgrade</strong> in place of <strong>install</strong> during a maintenance window. Keep the component versions together. Reboot and repeat the checks before expanding the rollout.</li>
+<li>To rotate a client, back up the current selection securely, pilot the new file, verify the local client ID and a real MFA login, and only then retire the old client. An explicit version override can replace a manually configured credential. Switching off the Fleet default does not revoke installed credentials.</li>
+<li>To pause sign-in, disable it in the assigned policy and verify the change. For full rollback, stop automatic reapplication first. From the local recovery account run <strong>sudo googleauth-deploy deactivate</strong> and reboot in a maintenance window. This restores managed integration files and stops the provider while retaining configuration, accounts and homes. If local edits prevent restoration, investigate them before proceeding. Do not delete home directories, TPM data or keyrings to repair a login problem.</li>
+</ol>
+<hr><article id="account-management"><h2>GoogleAuth local account management</h2>
+<p>GoogleAuth 0.5.0 adds per-device account access controls. Only an administrator
+can change a provisioned Google account. A Google Workspace suspension does
+not automatically reach this machine. Apply the action on every device where
+the user has signed in. An offline machine must receive the change before
+it can enforce it.</p>
+<h2>Administrator workflow</h2>
+<p>Open <strong>GoogleAuth Settings → User lookup</strong> and authenticate. Search by
+Google subject, email, local username or UID. Check the subject and UID.
+Email is the last address seen on this device and can later be reassigned.
+Use the subject for repeatable automation.</p>
+<ul>
+<li><strong>Disable Account</strong> blocks Google and offline login, both screen unlock
+  methods, password sync and new recovery approvals. It removes the synced
+  password verifier and outstanding sync invitation. Pending keyring reset
+  approval is canceled. A reset already in progress stays paused until the
+  account is enabled and the user signs in with Google.</li>
+<li><strong>End Sessions</strong> signs out this user on this device, including background
+  sessions. Unsaved work can be lost. Disable first for immediate offboarding.
+  Disabling alone leaves an unlocked desktop usable until it locks or ends.</li>
+<li><strong>Enable Account</strong> allows Google MFA again under the existing policy.
+  The old synced password stays revoked. If offline access is allowed,
+  the user can synchronize again following Google MFA.</li>
+<li><strong>Revoke Password</strong> clears only the offline verifier and pending sync.
+  The user can enroll again after MFA. This is a one-time action.</li>
+</ul>
+<p>The UID, Linux account, home, subject mapping, keyring and sealed keyring
+credential remain in place. No Google Workspace data is changed. The device
+policy still controls domain eligibility and the offline access window.</p>
+<h2>Root CLI</h2>
+<p>Run only the action needed. Replace the example UID with the intended target.</p>
+<pre><code>sudo googleauth-user status --by uid 200000
+sudo googleauth-user disable --by uid 200000 --check
+sudo googleauth-user disable --by uid 200000
+sudo googleauth-user terminate-session --by uid 200000
+sudo googleauth-user enable --by uid 200000
+sudo googleauth-user revoke-offline --by uid 200000
+</code></pre>
+<p>The optional --by accepts subject, username, email or uid. Automatic matching
+rejects ambiguous inputs. Historical names are lookup-only. Use --json for
+automation and --check for a preview. Status reports the account flag, local
+verifier presence and logind session count. A verifier can still expire or
+be disabled by global policy.</p>
+<p>Review actions with sudo journalctl -t googleauth-user. Events include the
+action, initiating UID, resolved target UID and result. Unknown targets and
+failures before resolution use an unknown target. The account tool omits
+email, subject, passwords and credentials from these events. The system sudo
+log may independently record command arguments.</p>
+<h2>Ansible</h2>
+<p>Use ansible/accounts.yml for existing installations without passing OAuth
+configuration. The normal deployment role accepts the same optional list.
+The default list is empty. Target only devices with the account provisioned.
+Unknown and ambiguous targets fail. Quote subjects and UIDs as strings.</p>
+<pre><code>googleauth_account_actions:
+  - action: disable
+    by: subject
+    target: "123456789012345678901"
+  - action: terminate-session
+    by: subject
+    target: "123456789012345678901"
+
+ansible-playbook -i inventory.yml ansible/accounts.yml -e @actions.yml --check
+ansible-playbook -i inventory.yml ansible/accounts.yml -e @actions.yml
+</code></pre>
+<p>The subject is the default selector. Check mode evaluates each action against
+the current state. Enable and disable are idempotent. A forced sign-out with
+no remaining sessions reports no change. Revoke-offline invalidates in-flight
+sync even when there is no saved verifier, so it always reports a change.
+Avoid keeping one-time actions in recurring deployments.</p>
+<h2>Upgrades</h2>
+<p>Use the deployment role with all matching RPMs. For manual RPM upgrades,
+wait for active sign-in, unlock and sync operations to finish. Restart the
+provider services before applying account restrictions.</p>
+<pre><code>sudo systemctl restart googleauth-provision googleauth-broker googleauth-offline
+sudo googleauth-deploy check
+</code></pre>
+<p>Reopen Settings after the upgrade. Older brokers do not enforce suspension.
+Do not roll back while relying on these restrictions. For recovery after a
+failed action, inspect status and diagnostics, then repeat the action.</p></article>
+<hr><article id="tpm-recovery"><h2>Recovering a device-managed GNOME login keyring</h2>
+<p>Use this process when the device cannot decrypt the existing unlock credential.
+This is a reset, not key escrow. Passwords and tokens saved in the old login
+keyring remain encrypted and may be permanently inaccessible. It does not
+recover disk encryption keys. Keep a working local recovery administrator
+and current backups.</p>
+<h2>Diagnose before approving</h2>
+<ol>
+<li>Sign in as a local administrator. Open GoogleAuth Settings and check
+   System health, then use User lookup to verify the user, subject and UID.
+   Use the local username from the result for the commands below.</li>
+<li>Check TPM availability, host key, the temporary encryption/decryption
+   test, managed account and per-user device credential separately.
+   A successful test of a new credential does not prove an old one is readable.</li>
+<li>If multiple users are affected, investigate machine state first. Check for
+   changes to firmware, Secure Boot, PCR policy, TPM or the systemd host key.
+   Restore the original trusted state if possible. Do not clear the TPM,
+   regenerate the host key, remove users or delete their keyring files to
+   troubleshoot. An absent host key or failed probe blocks approval.</li>
+<li>A readable credential rules out this reset. Investigate the GNOME session,
+   keyring and PAM integration separately. A missing or unavailable credential
+   alone cannot identify the cause of the failure.</li>
+</ol>
+<pre><code class="language-sh">sudo googleauth-doctor
+sudo googleauth-doctor --json --user LOCAL_USERNAME
+</code></pre>
+<p>The report omits passwords, tokens and sealed data. Exit status 1 indicates
+a check needs attention, including an outstanding reset. The optional
+<code>--network</code> flag tests the Google discovery endpoint only. Default probes
+are local. An unconfigured installation cannot verify managed credentials.</p>
+<h2>Reset one account</h2>
+<ol>
+<li>Sign the user out completely. Close lingering processes. Make sure login
+   is enabled and that the Google domain is still permitted.</li>
+<li>In User lookup select <strong>Authorize Reset</strong> and confirm. The CLI equivalent
+   is <code>sudo googleauth-recover approve LOCAL_USERNAME</code>. No home file moves
+   at approval. Before a reset starts, use <strong>Cancel Approval</strong> or
+   <code>sudo googleauth-recover cancel LOCAL_USERNAME</code>. Approval expires in
+   30 minutes. A policy change requires review and a new approval.</li>
+<li>Have the same user start a new online Google login with MFA at GDM.
+   Offline login, password sync and screen unlock cannot apply an approval.
+   If the original credential works again the reset is skipped.</li>
+<li>Verify that the UID and home are unchanged, files are present and
+   diagnostics report a readable credential and no pending recovery.
+   The user must re-enter application passwords as needed. The reset
+   invalidates the offline verifier. Sync it again only if policy allows.</li>
+</ol>
+<h2>Interrupted operations and retention</h2>
+<p>The provisioning service checks the registered home and moves only
+<code>~/.local/share/keyrings/login.keyring</code> to a private directory under
+<code>/home/.googleauth-recovery/TRANSACTION/</code>. Unsafe links, unexpected ownership
+or a cross-filesystem move stop the operation. The broker keeps the original
+sealed credential, if present, in
+<code>/var/lib/googleauth/recovery/TRANSACTION/original.cred</code>. Preserve both
+locations together, subject to your backup and retention policy. This release
+does not purge archives automatically or provide automatic restoration.</p>
+<p>If recovery is committing, retry the same online sign-in. The journal permits
+resume without replacing the original archive. Cancellation is disabled at
+this point. Do not delete the journal or re-provision the home. If retry fails,
+check the provisioning service and broker journal as an administrator, verify
+storage space, ownership and device state, and preserve the transaction for
+support. Never send credential files or OAuth JSON with diagnostic reports.</p></article>
+</main></html>

@@ -14,6 +14,10 @@ h2{margin:0;font-size:1.25rem}code{overflow-wrap:anywhere}strong{color:#006658}
 <p>Choose your x86_64 edition. Verify the signing key and configuration before placing the .repo file in <code>/etc/yum.repos.d/</code>.</p>
 <section><h2>Enterprise 10</h2>Rocky Linux 10 &middot; <a href="homburg-enterprise.repo" download>Download configuration</a> &middot; <a href="homburg-enterprise.repo.asc">Signature</a></section>
 <section><h2>Pulse 45</h2>Fedora 45 &middot; <a href="homburg-pulse.repo" download>Download configuration</a> &middot; <a href="homburg-pulse.repo.asc">Signature</a></section>
+<h2>Google sign-in for GNOME</h2>
+<p>Install GoogleAuth from Stable on either edition. Connect your Google Workspace tenant separately with Fleet or GoogleAuth Settings.</p>
+<code>sudo dnf install homburg-googleauth</code>
+<p><a href="googleauth.html">Administrator guide for Google Cloud setup, deployment and recovery</a></p>
 <h2>ASh Desktop 75</h2>
 <p>Enterprise 10 and Pulse 45 both offer <a href="https://homburglinux.com/ash.html#release">ASh Desktop 75</a> in the stable channel. Sign in directly to the desktop, open launcher menus at the pointer and show GNOME’s Accessibility menu beside Activities.</p>
 <p>To update an existing installation, run <code>sudo dnf upgrade --refresh ash-desktop</code>.</p>
